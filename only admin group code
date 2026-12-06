@@ -1,0 +1,214 @@
+-- KSR_PLUGIN_ID: wa_group_timer_loader
+-- KSR_VERSION: 1.0
+-- WhatsApp Group Timer v1.0 - Created by Muhammad Ramzan Qadri
+-- Pure ASCII file. Updates are kept in the app's private folder, never in the plugin folder.
+SER_UPDATE_URL = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/only%20admin%20group%20code"
+SER_VERSION_URL = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/only%20admin%20version"
+require "import"
+import "java.io.*"
+import "java.lang.Byte"
+import "java.lang.reflect.Array"
+import "java.util.zip.Inflater"
+import "android.os.*"
+local EMB_VER = "1.0"
+local PAYLOAD = {
+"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",
+}
+local function say(t) pcall(function() service.speak(t) end) end
+local function later(ms, fn)
+  if type(task) == "function" then task(ms, fn)
+  else
+    local h = Handler(Looper.getMainLooper())
+    h.postDelayed(luajava.createProxy("java.lang.Runnable", {run = fn}), ms)
+  end
+end
+local function cacheFile()
+  local dir = nil
+  pcall(function() dir = service.getFilesDir() end)
+  if dir == nil then pcall(function() dir = service.getExternalFilesDir(nil) end) end
+  if dir == nil then return nil end
+  return tostring(dir.getAbsolutePath()) .. "/wa_group_timer_code.lua"
+end
+local function verParts(v)
+  local t = {}
+  for n in tostring(v or ""):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+  return t
+end
+local function isNewer(a, b)
+  local x, y = verParts(a), verParts(b)
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end
+local function readAll(p)
+  local ok, d = pcall(function()
+    local f = io.open(p, "rb")
+    if not f then return nil end
+    local t = f:read("a")
+    f:close()
+    return t
+  end)
+  if ok then return d end
+  return nil
+end
+local function inflateB64(b64)
+  local data = luajava.bindClass("android.util.Base64").decode(b64, 0)
+  local inf = Inflater()
+  inf.setInput(data)
+  local baos = ByteArrayOutputStream()
+  local buf = Array.newInstance(Byte.TYPE, 65536)
+  local guard = 0
+  while not inf.finished() and guard < 8000 do
+    local n = tonumber(inf.inflate(buf))
+    if n > 0 then baos.write(buf, 0, n)
+    elseif inf.needsInput() or inf.needsDictionary() then break end
+    guard = guard + 1
+  end
+  pcall(function() inf["end"]() end)
+  return tostring(baos.toString("UTF-8"))
+end
+local function embeddedCode()
+  return inflateB64(table.concat(PAYLOAD))
+end
+function SER_EXTRACT(text)
+  local ok, res = pcall(function()
+    local parts = {}
+    for line in tostring(text):gmatch("[^\r\n]+") do
+      local b = line:match('^"([A-Za-z0-9+/=]+)",?$')
+      if b then parts[#parts + 1] = b end
+    end
+    if #parts == 0 then return nil end
+    return inflateB64(table.concat(parts))
+  end)
+  if ok then return res end
+  return nil
+end
+-- Background update check: downloads quietly, applies the next time the plugin is run.
+local function download(url, onResult)
+  local H = Handler(Looper.getMainLooper())
+  local T = luajava.newInstance("java.lang.Thread", luajava.createProxy("java.lang.Runnable", {run = function()
+    local ok, res = pcall(function()
+      local u = luajava.newInstance("java.net.URL", url .. "?t=" .. tostring(os.time()))
+      local conn = u.openConnection()
+      conn.setConnectTimeout(6000)
+      conn.setReadTimeout(10000)
+      pcall(function() conn.setRequestProperty("User-Agent", "Mozilla/5.0") end)
+      local code = tonumber(conn.getResponseCode())
+      if code ~= 200 then error("HTTP " .. tostring(code)) end
+      local ins = conn.getInputStream()
+      local bo = luajava.newInstance("java.io.ByteArrayOutputStream")
+      local b = Array.newInstance(Byte.TYPE, 16384)
+      local okr, er = pcall(function()
+        while true do
+          local n = tonumber(ins.read(b))
+          if n == nil or n < 0 then break end
+          bo.write(b, 0, n)
+        end
+      end)
+      pcall(function() ins.close() end)
+      if not okr then error(er) end
+      return bo.toByteArray()
+    end)
+    H.post(luajava.createProxy("java.lang.Runnable", {run = function() pcall(function() onResult(ok, res) end) end}))
+  end}))
+  T.start()
+end
+local function downloadFB(url, cb, k)
+  k = k or 1
+  local sfx = {"", ".", ".txt"}
+  download(url .. sfx[k], function(ok, res)
+    if ok or k >= #sfx then cb(ok, res, sfx[k])
+    else downloadFB(url, cb, k + 1) end
+  end)
+end
+local function toText(bytes)
+  local t = ""
+  pcall(function() t = tostring(luajava.newInstance("java.lang.String", bytes, "UTF-8")) end)
+  return t
+end
+local function currentVersion()
+  local cf = cacheFile()
+  local cached = cf and readAll(cf)
+  if cached and cached:find("KSR_PLUGIN_ID:%s*wa_group_timer%s") then
+    local cv = cached:match("KSR_VERSION:%s*([%d%.]+)")
+    if cv and isNewer(cv, EMB_VER) then return cv end
+  end
+  return EMB_VER
+end
+local function checkUpdate()
+  if SER_VERSION_URL == "" or SER_UPDATE_URL == "" then return end
+  local mine = currentVersion()
+  downloadFB(SER_VERSION_URL, function(ok, res, sfx)
+    if not ok then return end
+    local ver = toText(res):match("(%d+[%d%.]*)")
+    if not ver or not isNewer(ver, mine) then return end
+    download(SER_UPDATE_URL .. (sfx or ""), function(ok2, res2)
+      if not ok2 then return end
+      local text = toText(res2)
+      if not text:find("KSR_PLUGIN_ID:%s*wa_group_timer_loader") then return end
+      local lv = text:match("KSR_VERSION:%s*([%d%.]+)")
+      if lv ~= ver then return end
+      local inner = SER_EXTRACT(text)
+      if not inner then return end
+      local hv = inner:match("KSR_VERSION:%s*([%d%.]+)")
+      if hv ~= ver or not inner:find("KSR_PLUGIN_ID:%s*wa_group_timer%s") then return end
+      local fn = load(inner, "=wa_group_timer_new", "t", _ENV)
+      if not fn then return end
+      local cf = cacheFile()
+      if not cf then return end
+      local tmp = cf .. ".tmp"
+      local o = io.open(tmp, "wb")
+      if not o then return end
+      local okw = pcall(function() o:write(inner) o:flush() end)
+      pcall(function() o:close() end)
+      if not okw then pcall(function() os.remove(tmp) end) return end
+      pcall(function() os.remove(cf) end)
+      if os.rename(tmp, cf) then
+        say("Group Timer update " .. ver .. " is ready. It will work the next time you run the plugin.")
+      end
+    end)
+  end)
+end
+function SER_START()
+  local cf = cacheFile()
+  local cached = cf and readAll(cf)
+  local started = false
+  if cached and cached:find("KSR_PLUGIN_ID:%s*wa_group_timer%s") then
+    local cv = cached:match("KSR_VERSION:%s*([%d%.]+)")
+    if cv and not isNewer(cv, EMB_VER) then
+      pcall(function() os.remove(cf) end)
+    end
+    if cv and isNewer(cv, EMB_VER) then
+      local fn = load(cached, "=wa_group_timer_update", "t", _ENV)
+      if fn then
+        local ok, err = pcall(fn)
+        if ok then started = true
+        else
+          say("Updated version could not start, using built-in version.")
+          pcall(function() os.remove(cf) end)
+        end
+      end
+    end
+  end
+  if not started then
+    local ok, err = pcall(function()
+      local fn, e = load(embeddedCode(), "=wa_group_timer", "t", _ENV)
+      if not fn then error("load failed: " .. tostring(e)) end
+      fn()
+    end)
+    if not ok then say("Group Timer could not start. " .. tostring(err)) end
+  end
+  pcall(function() later(6000, function() pcall(checkUpdate) end) end)
+end
+SER_START()
