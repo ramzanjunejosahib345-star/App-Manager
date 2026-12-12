@@ -1,0 +1,546 @@
+-- KSR_PLUGIN_ID: talking_clock
+-- KSR_VERSION: 1.0
+-- Talking Clock - Developer: Muhammad Ramzan Qadri
+-- For Jieshuo / AccessiMind
+
+local VERSION = "1.0"
+local BASE = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/"
+local CODE_URL = BASE .. "talking%20clock%20code"
+local VERSION_URL = BASE .. "talking%20clock%20version"
+
+local service = service or this
+local J = luajava
+
+local function say(t)
+  local ok = pcall(function() service.speak(t) end)
+  if not ok then pcall(function() service.asyncSpeak(t) end) end
+end
+
+---------------- update files ----------------
+
+local function cacheFile()
+  local p = nil
+  pcall(function() p = tostring(service.getFilesDir().getAbsolutePath()) .. "/talking_clock_update.lua" end)
+  return p
+end
+
+local function isNewer(a, b)
+  local x, y = {}, {}
+  for n in tostring(a):gmatch("%d+") do x[#x + 1] = tonumber(n) end
+  for n in tostring(b):gmatch("%d+") do y[#y + 1] = tonumber(n) end
+  for i = 1, math.max(#x, #y) do
+    local p, q = x[i] or 0, y[i] or 0
+    if p ~= q then return p > q end
+  end
+  return false
+end
+
+-- if a newer version was downloaded earlier, run that one instead
+if not TC_FROM_UPDATE then
+  local path = cacheFile()
+  local f = path and io.open(path, "rb")
+  if f then
+    local text = f:read("a")
+    f:close()
+    local v = text:match("KSR_VERSION:%s*([%d%.]+)")
+    if v and isNewer(v, VERSION) then
+      local fn = load(text, "=talking_clock_update", "t", _ENV)
+      if fn then
+        TC_FROM_UPDATE = true
+        local ok = pcall(fn)
+        TC_FROM_UPDATE = nil
+        if ok then return true end
+      end
+    end
+    pcall(function() os.remove(path) end)
+  end
+end
+
+---------------- settings ----------------
+
+local prefs = service.getSharedPreferences("talking_clock", 0)
+
+local function getB(k, d) return prefs.getBoolean(k, d) end
+local function getI(k, d) return prefs.getInt(k, d) end
+local function setB(k, v) local e = prefs.edit() e.putBoolean(k, v) e.apply() end
+local function setI(k, v) local e = prefs.edit() e.putInt(k, v) e.apply() end
+local function getName() return tostring(prefs.getString("name", "")) end
+local function setName(v) local e = prefs.edit() e.putString("name", v) e.apply() end
+
+local function urdu() return getB("urdu", true) end
+local function tr(u, e) if urdu() then return u end return e end
+
+---------------- voice and volume ----------------
+
+local handler = J.newInstance("android.os.Handler", J.bindClass("android.os.Looper").getMainLooper())
+
+local function runnable(fn)
+  return J.createProxy("java.lang.Runnable", {run = function() pcall(fn) end})
+end
+
+local function getS(k, d) return tostring(prefs.getString(k, d)) end
+local function setS(k, v) local e = prefs.edit() e.putString(k, v) e.apply() end
+
+-- voice: "default" = phone's TTS, "reader" = screen reader voice, else an engine package
+local function voice() return getS("voice", "default") end
+
+-- id = Android volume stream, usage = Android audio usage
+local CHANNELS = {
+  alarm = {id = 4, usage = 4, u = "\u{627}\u{644}\u{627}\u{631}\u{645} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Alarm volume"},
+  access = {id = 10, usage = 11, u = "\u{627}\u{6CC}\u{6A9}\u{633}\u{6CC}\u{633}\u{628}\u{644}\u{679}\u{6CC} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Accessibility volume"},
+  media = {id = 3, usage = 1, u = "\u{645}\u{6CC}\u{688}\u{6CC}\u{627} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Media volume"},
+}
+local function channel() return CHANNELS[getS("channel", "alarm")] or CHANNELS.alarm end
+
+local tts, ttsVoice, ttsReady, pending
+
+local function stopTts()
+  if tts then pcall(function() tts.shutdown() end) end
+  tts, ttsVoice, ttsReady, pending = nil, nil, false, nil
+end
+
+local function ttsSpeak(text)
+  local ok = pcall(function()
+    local attr = J.newInstance("android.media.AudioAttributes$Builder")
+    attr.setUsage(channel().usage)
+    attr.setContentType(1)
+    tts.setAudioAttributes(attr.build())
+    local locale = urdu() and J.newInstance("java.util.Locale", "ur", "PK")
+      or J.newInstance("java.util.Locale", "en", "US")
+    if tts.setLanguage(locale) < 0 then error("language not supported") end
+    if tts.speak(text, 0, nil, "talking_clock") ~= 0 then error("speak failed") end
+  end)
+  -- never stay silent: if this voice cannot speak, the screen reader does
+  if not ok then say(text) end
+end
+
+local function announce(text)
+  local v = voice()
+  if v == "reader" then stopTts() say(text) return end
+  if tts and ttsVoice == v then
+    if ttsReady then ttsSpeak(text) else pending = text end
+    return
+  end
+  stopTts()
+  ttsVoice, pending = v, text
+  local ok = pcall(function()
+    local listener = J.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {onInit = function(status)
+      handler.post(runnable(function()
+        if ttsVoice ~= v then return end
+        local waiting = pending
+        pending = nil
+        if status ~= 0 then
+          stopTts()
+          if waiting then say(waiting) end
+          return
+        end
+        ttsReady = true
+        if waiting then ttsSpeak(waiting) end
+      end))
+    end})
+    if v == "default" then
+      tts = J.newInstance("android.speech.tts.TextToSpeech", service, listener)
+    else
+      tts = J.newInstance("android.speech.tts.TextToSpeech", service, listener, v)
+    end
+  end)
+  if not ok then stopTts() say(text) end
+end
+
+local function changeVolume(step)
+  local c = channel()
+  local ok = pcall(function()
+    local am = service.getSystemService("audio")
+    am.adjustStreamVolume(c.id, step, 0)
+    local now, max = am.getStreamVolume(c.id), am.getStreamMaxVolume(c.id)
+    say(tr("\u{622}\u{648}\u{627}\u{632} " .. now .. "\u{60C} \u{6A9}\u{644} " .. max .. " \u{645}\u{6CC}\u{6BA} \u{633}\u{6D2}", "Volume " .. now .. " of " .. max))
+  end)
+  if not ok then say(tr("\u{622}\u{648}\u{627}\u{632} \u{62A}\u{628}\u{62F}\u{6CC}\u{644} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}", "Volume could not be changed")) end
+end
+
+---------------- time and date ----------------
+
+local function partOfDay(h)
+  if h >= 4 and h < 12 then return "\u{635}\u{628}\u{62D}" end
+  if h >= 12 and h < 16 then return "\u{62F}\u{648}\u{67E}\u{6C1}\u{631}" end
+  if h >= 16 and h < 20 then return "\u{634}\u{627}\u{645}" end
+  return "\u{631}\u{627}\u{62A}"
+end
+
+local function hour12(h)
+  local x = h % 12
+  if x == 0 then x = 12 end
+  return x
+end
+
+local function batteryText()
+  local level = -1
+  pcall(function()
+    local filter = J.newInstance("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED")
+    local i = service.registerReceiver(nil, filter)
+    level = math.floor(i.getIntExtra("level", -1) * 100 / i.getIntExtra("scale", 100))
+  end)
+  if level < 0 then return tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{6A9}\u{6CC} \u{645}\u{639}\u{644}\u{648}\u{645}\u{627}\u{62A} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{645}\u{644}\u{6CC}", "Battery level not available") end
+  return tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} " .. level .. " \u{641}\u{6CC}\u{635}\u{62F} \u{6C1}\u{6D2}", "Battery is " .. level .. " percent")
+end
+
+local function clockText()
+  local t = os.date("*t")
+  local h, m = t.hour, t.min
+  local name = getName()
+  if urdu() then
+    if name ~= "" then name = name .. "\u{60C} " end
+    local start = name .. "\u{627}\u{633} \u{648}\u{642}\u{62A} " .. partOfDay(h) .. " \u{6A9}\u{6D2} " .. hour12(h)
+    if m == 0 then return start .. " \u{628}\u{62C}\u{6D2} \u{6C1}\u{6CC}\u{6BA}" end
+    return start .. " \u{628}\u{62C} \u{6A9}\u{631} " .. m .. " \u{645}\u{646}\u{679} \u{6C1}\u{648}\u{626}\u{6D2} \u{6C1}\u{6CC}\u{6BA}"
+  end
+  if name ~= "" then name = name .. ", " end
+  return name .. string.format("the time is %d:%02d %s", hour12(h), m, h < 12 and "AM" or "PM")
+end
+
+local function timeText()
+  local text = clockText()
+  if getB("battery", false) then text = text .. (urdu() and "\u{6D4} " or ". ") .. batteryText() end
+  return text
+end
+
+local DAYS = {"\u{627}\u{62A}\u{648}\u{627}\u{631}", "\u{67E}\u{6CC}\u{631}", "\u{645}\u{646}\u{6AF}\u{644}", "\u{628}\u{62F}\u{6BE}", "\u{62C}\u{645}\u{639}\u{631}\u{627}\u{62A}", "\u{62C}\u{645}\u{639}\u{6C1}", "\u{6C1}\u{641}\u{62A}\u{6C1}"}
+local MONTHS = {"\u{62C}\u{646}\u{648}\u{631}\u{6CC}", "\u{641}\u{631}\u{648}\u{631}\u{6CC}", "\u{645}\u{627}\u{631}\u{686}", "\u{627}\u{67E}\u{631}\u{6CC}\u{644}", "\u{645}\u{626}\u{6CC}", "\u{62C}\u{648}\u{646}", "\u{62C}\u{648}\u{644}\u{627}\u{626}\u{6CC}", "\u{627}\u{6AF}\u{633}\u{62A}", "\u{633}\u{62A}\u{645}\u{628}\u{631}", "\u{627}\u{6A9}\u{62A}\u{648}\u{628}\u{631}", "\u{646}\u{648}\u{645}\u{628}\u{631}", "\u{62F}\u{633}\u{645}\u{628}\u{631}"}
+local EDAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+local EMONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+
+local function dateText()
+  local t = os.date("*t")
+  if urdu() then
+    return "\u{622}\u{62C} " .. DAYS[t.wday] .. " \u{6C1}\u{6D2}\u{60C} " .. t.day .. " " .. MONTHS[t.month] .. " " .. t.year
+  end
+  return "Today is " .. EDAYS[t.wday] .. ", " .. t.day .. " " .. EMONTHS[t.month] .. " " .. t.year
+end
+
+---------------- automatic announcement ----------------
+
+local function hourOn(h) return getB("hour_" .. h, true) end
+
+-- each start gets a new number, so an older timer stops itself
+local function startTimer()
+  local mine = getI("timer_id", 0) + 1
+  setI("timer_id", mine)
+  local last = ""
+  local tick
+  tick = runnable(function()
+    if getI("timer_id", 0) ~= mine then stopTts() return end
+    local every = getI("every", 0)
+    if every == 0 then return end
+    local t = os.date("*t")
+    local key = t.yday .. ":" .. t.hour .. ":" .. t.min
+    if t.min % every == 0 and key ~= last then
+      last = key
+      if hourOn(t.hour) then announce(timeText()) end
+    end
+    handler.postDelayed(tick, 15000)
+  end)
+  handler.postDelayed(tick, 1000)
+end
+
+---------------- update check ----------------
+
+local function download(url, done)
+  J.newInstance("java.lang.Thread", runnable(function()
+    local ok, text = pcall(function()
+      local u = J.newInstance("java.net.URL", url .. "?t=" .. os.time())
+      local c = u.openConnection()
+      c.setConnectTimeout(6000)
+      c.setReadTimeout(10000)
+      if tonumber(c.getResponseCode()) ~= 200 then error("HTTP error") end
+      local reader = J.newInstance("java.io.BufferedReader",
+        J.newInstance("java.io.InputStreamReader", c.getInputStream(), "UTF-8"))
+      local lines = {}
+      while true do
+        local line = reader.readLine()
+        if line == nil then break end
+        lines[#lines + 1] = tostring(line)
+      end
+      reader.close()
+      return table.concat(lines, "\n")
+    end)
+    handler.post(runnable(function() done(ok, text) end))
+  end)).start()
+end
+
+local function checkUpdate(manual)
+  local function tell(u, e) if manual then say(tr(u, e)) end end
+  download(VERSION_URL, function(ok, text)
+    if not ok then tell("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{686}\u{6CC}\u{6A9} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}\u{60C} \u{627}\u{646}\u{679}\u{631}\u{646}\u{6CC}\u{679} \u{62F}\u{6CC}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Update check failed, check internet") return end
+    local ver = text:match("%d+[%d%.]*")
+    if not ver or not isNewer(ver, VERSION) then tell("\u{622}\u{67E} \u{6A9}\u{6D2} \u{67E}\u{627}\u{633} \u{62A}\u{627}\u{632}\u{6C1} \u{62A}\u{631}\u{6CC}\u{646} \u{648}\u{631}\u{698}\u{646} \u{6C1}\u{6D2}", "You have the latest version") return end
+    download(CODE_URL, function(ok2, code)
+      local path = cacheFile()
+      if not ok2 or not path
+        or not code:find("KSR_PLUGIN_ID:%s*talking_clock")
+        or code:match("KSR_VERSION:%s*([%d%.]+)") ~= ver
+        or not load(code, "=check", "t", _ENV) then
+        tell("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{688}\u{627}\u{624}\u{646} \u{644}\u{648}\u{688} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}", "Update could not be downloaded")
+        return
+      end
+      local f = io.open(path, "wb")
+      if not f then return end
+      f:write(code)
+      f:close()
+      say(tr("\u{646}\u{6CC}\u{627} \u{648}\u{631}\u{698}\u{646} " .. ver .. " \u{622} \u{6AF}\u{6CC}\u{627} \u{6C1}\u{6D2}\u{60C} \u{627}\u{6AF}\u{644}\u{6CC} \u{628}\u{627}\u{631} \u{67E}\u{644}\u{6AF} \u{627}\u{646} \u{6A9}\u{6BE}\u{648}\u{644}\u{646}\u{6D2} \u{67E}\u{631} \u{686}\u{644}\u{6D2} \u{6AF}\u{627}",
+             "Version " .. ver .. " is ready, it will run next time"))
+    end)
+  end)
+end
+
+---------------- menus ----------------
+-- One window stays open. Choosing a menu only changes what is inside it,
+-- so the phone never jumps to the home screen.
+
+local dialog, box
+local mainMenu, settingsMenu, autoMenu, aboutMenu, nameMenu, hoursMenu, voiceMenu, volumeMenu
+
+local function show(title, items, extra)
+  box.removeAllViews()
+  local head = J.newInstance("android.widget.TextView", service)
+  head.setText(title)
+  head.setTextSize(22)
+  head.setPadding(30, 30, 30, 30)
+  box.addView(head)
+  if extra then box.addView(extra) end
+  for _, item in ipairs(items) do
+    local b = J.newInstance("android.widget.Button", service)
+    b.setText(item[1])
+    b.setAllCaps(false)
+    b.setOnClickListener(J.createProxy("android.view.View$OnClickListener", {onClick = function()
+      local ok, err = pcall(item[2], b)
+      if not ok then say("Error: " .. tostring(err)) end
+    end}))
+    box.addView(b)
+  end
+end
+
+local function close()
+  dialog.dismiss()
+end
+
+-- close and back buttons; back to main menu is always last
+local function sub(title, items, extra)
+  items[#items + 1] = {tr("\u{628}\u{646}\u{62F} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Close"), close}
+  items[#items + 1] = {tr("\u{645}\u{6CC}\u{646} \u{645}\u{6CC}\u{646}\u{6CC}\u{648} \u{67E}\u{631} \u{648}\u{627}\u{67E}\u{633}", "Back to main menu"), function() mainMenu() end}
+  show(title, items, extra)
+end
+
+local function onOff(v) if v then return tr("\u{622}\u{646}", "On") end return tr("\u{622}\u{641}", "Off") end
+
+autoMenu = function()
+  local every = getI("every", 0)
+  local function choose(n, u, e)
+    local mark = (every == n) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
+    return {tr(u, e) .. mark, function()
+      setI("every", n)
+      startTimer()
+      say(tr(u, e))
+      autoMenu()
+    end}
+  end
+  sub(tr("\u{62E}\u{648}\u{62F}\u{6A9}\u{627}\u{631} \u{627}\u{639}\u{644}\u{627}\u{646}", "Automatic announcement"), {
+    choose(0, "\u{628}\u{646}\u{62F} \u{631}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Off"),
+    choose(1, "\u{6C1}\u{631} 1 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 1 minute"),
+    choose(5, "\u{6C1}\u{631} 5 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 5 minutes"),
+    choose(10, "\u{6C1}\u{631} 10 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 10 minutes"),
+    choose(15, "\u{6C1}\u{631} 15 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 15 minutes"),
+    choose(30, "\u{6C1}\u{631} \u{622}\u{62F}\u{6BE}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{628}\u{639}\u{62F}", "Every 30 minutes"),
+    choose(60, "\u{6C1}\u{631} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{628}\u{639}\u{62F}", "Every hour"),
+  })
+end
+
+nameMenu = function()
+  local edit = J.newInstance("android.widget.EditText", service)
+  edit.setHint(tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645} \u{644}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Type your name"))
+  edit.setText(getName())
+  -- without this the keyboard does not open in this window
+  pcall(function() dialog.getWindow().clearFlags(131072) end)
+  sub(tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645}", "Your name"), {
+    {tr("\u{646}\u{627}\u{645} \u{645}\u{62D}\u{641}\u{648}\u{638} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Save name"), function()
+      setName((tostring(edit.getText()):gsub("^%s+", ""):gsub("%s+$", "")))
+      announce(timeText())
+    end},
+    {tr("\u{646}\u{627}\u{645} \u{6C1}\u{679}\u{627} \u{62F}\u{6CC}\u{6BA}", "Remove name"), function()
+      setName("")
+      edit.setText("")
+      say(tr("\u{646}\u{627}\u{645} \u{6C1}\u{679}\u{627} \u{62F}\u{6CC}\u{627} \u{6AF}\u{6CC}\u{627}", "Name removed"))
+    end},
+  }, edit)
+end
+
+hoursMenu = function()
+  local function label(h)
+    local from, to = hour12(h), hour12((h + 1) % 24)
+    if urdu() then
+      return partOfDay(h) .. " " .. from .. " \u{633}\u{6D2} " .. to .. " \u{628}\u{62C}\u{6D2} \u{62A}\u{6A9}: " .. (hourOn(h) and "\u{622}\u{646}" or "\u{622}\u{641}")
+    end
+    local ap = h < 12 and "AM" or "PM"
+    return from .. " " .. ap .. " hour: " .. (hourOn(h) and "On" or "Off")
+  end
+  local function all(v)
+    for h = 0, 23 do setB("hour_" .. h, v) end
+    hoursMenu()
+    say(v and tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646}", "All hours on") or tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{641}", "All hours off"))
+  end
+  local items = {
+    {tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn all hours on"), function() all(true) end},
+    {tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{641} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn all hours off"), function() all(false) end},
+  }
+  for h = 0, 23 do
+    items[#items + 1] = {label(h), function(b)
+      setB("hour_" .. h, not hourOn(h))
+      b.setText(label(h))
+      say(label(h))
+    end}
+  end
+  sub(tr("\u{627}\u{639}\u{644}\u{627}\u{646} \u{6A9}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2}", "Announcement hours"), items)
+end
+
+voiceMenu = function()
+  local current = voice()
+  local function choose(id, label)
+    local mark = (current == id) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
+    return {label .. mark, function()
+      setS("voice", id)
+      stopTts()
+      voiceMenu()
+      announce(timeText())
+    end}
+  end
+  local items = {
+    choose("default", tr("\u{641}\u{648}\u{646} \u{6A9}\u{6CC} \u{688}\u{6CC}\u{641}\u{627}\u{644}\u{679} TTS \u{622}\u{648}\u{627}\u{632}", "Phone default TTS voice")),
+    choose("reader", tr("\u{627}\u{633}\u{6A9}\u{631}\u{6CC}\u{646} \u{631}\u{6CC}\u{688}\u{631} \u{6A9}\u{6CC} \u{622}\u{648}\u{627}\u{632}", "Screen reader voice")),
+  }
+  local ok = pcall(function()
+    if not tts then
+      tts = J.newInstance("android.speech.tts.TextToSpeech", service,
+        J.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {onInit = function() end}))
+      ttsVoice = "list"
+    end
+    local engines = tts.getEngines()
+    for i = 0, engines.size() - 1 do
+      local e = engines.get(i)
+      items[#items + 1] = choose(tostring(e.name), tostring(e.label))
+    end
+  end)
+  if ttsVoice == "list" then stopTts() end
+  if not ok then say(tr("TTS \u{6A9}\u{6CC} \u{641}\u{6C1}\u{631}\u{633}\u{62A} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{645}\u{644}\u{6CC}", "Could not list TTS engines")) end
+  sub(tr("TTS \u{622}\u{648}\u{627}\u{632} \u{686}\u{646}\u{6CC}\u{6BA}", "Choose TTS voice"), items)
+end
+
+volumeMenu = function()
+  local current = channel()
+  local function choose(key)
+    local c = CHANNELS[key]
+    local mark = (current == c) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
+    return {tr(c.u, c.e) .. mark, function()
+      setS("channel", key)
+      volumeMenu()
+      announce(timeText())
+    end}
+  end
+  sub(tr("\u{622}\u{648}\u{627}\u{632} \u{6A9}\u{6CC} \u{633}\u{6CC}\u{679}\u{646}\u{6AF}", "Volume settings"), {
+    {tr("\u{622}\u{648}\u{627}\u{632} \u{628}\u{691}\u{6BE}\u{627}\u{626}\u{6CC}\u{6BA}", "Volume up"), function() changeVolume(1) end},
+    {tr("\u{622}\u{648}\u{627}\u{632} \u{6A9}\u{645} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Volume down"), function() changeVolume(-1) end},
+    {tr("\u{622}\u{648}\u{627}\u{632} \u{679}\u{6CC}\u{633}\u{679} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Test volume"), function() announce(timeText()) end},
+    choose("alarm"),
+    choose("access"),
+    choose("media"),
+  })
+end
+
+settingsMenu = function()
+  sub(tr("\u{633}\u{6CC}\u{679}\u{646}\u{6AF}\u{632}", "Settings"), {
+    {tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645} \u{644}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Write your name"), function() nameMenu() end},
+    {tr("TTS \u{622}\u{648}\u{627}\u{632} \u{686}\u{646}\u{6CC}\u{6BA}", "Choose TTS voice"), function() voiceMenu() end},
+    {tr("\u{622}\u{648}\u{627}\u{632} \u{628}\u{691}\u{6BE}\u{627}\u{626}\u{6CC}\u{6BA} \u{6CC}\u{627} \u{6A9}\u{645} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Volume"), function() volumeMenu() end},
+    {tr("\u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646} \u{6CC}\u{627} \u{622}\u{641} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn hours on or off"), function() hoursMenu() end},
+    {tr("\u{648}\u{642}\u{62A} \u{6A9}\u{6D2} \u{633}\u{627}\u{62A}\u{6BE} \u{628}\u{6CC}\u{679}\u{631}\u{6CC}: ", "Battery with time: ") .. onOff(getB("battery", false)), function(b)
+      local v = not getB("battery", false)
+      setB("battery", v)
+      b.setText(tr("\u{648}\u{642}\u{62A} \u{6A9}\u{6D2} \u{633}\u{627}\u{62A}\u{6BE} \u{628}\u{6CC}\u{679}\u{631}\u{6CC}: ", "Battery with time: ") .. onOff(v))
+      announce(timeText())
+    end},
+    {tr("\u{632}\u{628}\u{627}\u{646}: \u{627}\u{631}\u{62F}\u{648}", "Language: English"), function()
+      setB("urdu", not urdu())
+      settingsMenu()
+    end},
+  })
+end
+
+local FEEDBACK_LINK = "https://wa.me/923000144024?text=Feedback%20about%20Talking%20Clock%20%28you%20can%20write%20any%20feedback%20about%20the%20clock%20here%29%3A%20"
+local GROUP_LINK = "https://chat.whatsapp.com/G4A8lw9J9njAzVA6RCsl0z"
+local TUTORIAL_LINK = "https://youtu.be/Xc8Xkkhf3uQ?si=fIRrJw4xp7nB4SeJ"
+local YOUTUBE_LINK = "https://youtube.com/@junejaproduction9565?si=pb_bDA6mau9Jsx4D"
+
+local function openLink(url)
+  -- the plugin window is closed first, so the link opens fully on the screen
+  pcall(function() dialog.dismiss() end)
+  handler.postDelayed(runnable(function() 
+  local ok = pcall(function()
+    local it = J.newInstance("android.content.Intent", "android.intent.action.VIEW", J.bindClass("android.net.Uri").parse(url))
+    it.addFlags(268435456)
+    service.startActivity(it)
+  end)
+  if not ok then say(tr("\u{644}\u{646}\u{6A9} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6A9}\u{6BE}\u{644} \u{633}\u{6A9}\u{627}", "Could not open the link")) end
+  end), 400)
+end
+
+aboutMenu = function()
+  local info = J.newInstance("android.widget.TextView", service)
+  info.setText(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9} \u{622}\u{67E} \u{6A9}\u{648} \u{62E}\u{648}\u{62F} \u{628}\u{62E}\u{648}\u{62F} \u{648}\u{642}\u{62A}\u{60C} \u{62A}\u{627}\u{631}\u{6CC}\u{62E} \u{627}\u{648}\u{631} \u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{628}\u{62A}\u{627}\u{62A}\u{6CC} \u{6C1}\u{6D2}\u{6D4} \u{627}\u{633}\u{6D2} \u{645}\u{62D}\u{645}\u{62F} \u{631}\u{645}\u{636}\u{627}\u{646} \u{642}\u{627}\u{62F}\u{631}\u{6CC} \u{646}\u{6D2} \u{628}\u{646}\u{627}\u{6CC}\u{627} \u{6C1}\u{6D2}\u{6D4}", "Talking Clock tells you the time, the date and the battery by itself. It was made by Muhammad Ramzan Qadri."))
+  info.setTextSize(16)
+  info.setPadding(30, 10, 30, 20)
+  sub(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9} \u{6A9}\u{6D2} \u{628}\u{627}\u{631}\u{6D2} \u{645}\u{6CC}\u{6BA}", "About Talking Clock"), {
+    {"Version " .. VERSION, function() say("Version " .. VERSION) end},
+    {"Developer: Muhammad Ramzan Qadri", function() say("Developer Muhammad Ramzan Qadri") end},
+    {tr("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{686}\u{6CC}\u{6A9} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Check for update"), function() checkUpdate(true) end},
+    {tr("\u{648}\u{627}\u{679}\u{633} \u{627}\u{6CC}\u{67E} \u{67E}\u{631} \u{641}\u{6CC}\u{688} \u{628}\u{6CC}\u{6A9} \u{628}\u{6BE}\u{6CC}\u{62C}\u{6CC}\u{6BA}", "SEND FEEDBACK ON WHATSAPP"), function() openLink(FEEDBACK_LINK) end},
+    {tr("\u{645}\u{6CC}\u{631}\u{6D2} \u{648}\u{627}\u{679}\u{633} \u{627}\u{6CC}\u{67E} \u{6AF}\u{631}\u{648}\u{67E} \u{645}\u{6CC}\u{6BA} \u{634}\u{627}\u{645}\u{644} \u{6C1}\u{648}\u{6BA}", "JOIN MY WHATSAPP GROUP"), function() openLink(GROUP_LINK) end},
+    {tr("\u{645}\u{6CC}\u{631}\u{627} \u{622}\u{641}\u{6CC}\u{634}\u{644} \u{6CC}\u{648}\u{679}\u{6CC}\u{648}\u{628} \u{686}\u{6CC}\u{646}\u{644} \u{633}\u{628}\u{633}\u{6A9}\u{631}\u{627}\u{626}\u{628} \u{6A9}\u{631}\u{6CC}\u{6BA}", "SUBSCRIBE MY OFFICIAL YOUTUBE CHANNEL"), function() openLink(YOUTUBE_LINK) end},
+  }, info)
+end
+
+mainMenu = function()
+  show(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9}", "Talking Clock"), {
+    {tr("\u{627}\u{633}\u{62A}\u{639}\u{645}\u{627}\u{644} \u{6A9}\u{627} \u{637}\u{631}\u{6CC}\u{642}\u{6C1}\u{60C} \u{679}\u{6CC}\u{648}\u{679}\u{648}\u{631}\u{6CC}\u{644}", "HOW TO USE TUTORIAL"), function() openLink(TUTORIAL_LINK) end},
+    {tr("\u{648}\u{642}\u{62A} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the time"), function() announce(timeText()) end},
+    {tr("\u{62A}\u{627}\u{631}\u{6CC}\u{62E} \u{627}\u{648}\u{631} \u{62F}\u{646} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the date and day"), function() announce(dateText()) end},
+    {tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the battery"), function() announce(batteryText()) end},
+    {tr("\u{62E}\u{648}\u{62F}\u{6A9}\u{627}\u{631} \u{627}\u{639}\u{644}\u{627}\u{646}", "Automatic announcement"), function() autoMenu() end},
+    {tr("\u{633}\u{6CC}\u{679}\u{646}\u{6AF}\u{632}", "Settings"), function() settingsMenu() end},
+    {tr("\u{628}\u{627}\u{631}\u{6D2} \u{645}\u{6CC}\u{6BA} \u{627}\u{648}\u{631} \u{627}\u{67E}\u{688}\u{6CC}\u{679}", "About and update"), function() aboutMenu() end},
+    {tr("\u{628}\u{646}\u{62F} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Close"), close},
+  })
+end
+
+local function open()
+  box = J.newInstance("android.widget.LinearLayout", service)
+  box.setOrientation(1)
+  local scroll = J.newInstance("android.widget.ScrollView", service)
+  scroll.addView(box)
+  local builder = J.newInstance("android.app.AlertDialog$Builder", service)
+  builder.setView(scroll)
+  builder.setCancelable(false)
+  dialog = builder.create()
+  mainMenu()
+  -- 2032 = window over other apps for accessibility services
+  pcall(function() dialog.getWindow().setType(2032) end)
+  local ok = pcall(function() dialog.show() end)
+  if not ok then
+    dialog.getWindow().setType(2038)
+    dialog.show()
+  end
+end
+
+local ok, err = pcall(open)
+if not ok then say("Talking Clock could not open. " .. tostring(err)) end
+
+if getI("every", 0) > 0 then startTimer() end
+checkUpdate(false)
+return true
