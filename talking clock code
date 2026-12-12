@@ -1,546 +1,173 @@
--- KSR_PLUGIN_ID: talking_clock
+-- KSR_PLUGIN_ID: talking_clock_loader
 -- KSR_VERSION: 1.0
--- Talking Clock - Developer: Muhammad Ramzan Qadri
--- For Jieshuo / AccessiMind
-
-local VERSION = "1.0"
-local BASE = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/"
-local CODE_URL = BASE .. "talking%20clock%20code"
-local VERSION_URL = BASE .. "talking%20clock%20version"
-
+-- Talking Clock v1.0 - Developer: Muhammad Ramzan Qadri
+-- Pure ASCII file. Updates are kept in the app's private folder, never in the plugin folder.
+TC_UPDATE_URL = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/talking%20clock%20code"
+TC_VERSION_URL = "https://raw.githubusercontent.com/ramzanjunejosahib345-star/App-Manager/main/talking%20clock%20version"
+require "import"
+import "java.io.*"
+import "java.lang.Byte"
+import "java.lang.reflect.Array"
+import "java.util.zip.Inflater"
+local EMB_VER = "1.0"
+local PAYLOAD = {
+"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",
+}
 local service = service or this
-local J = luajava
-
 local function say(t)
-  local ok = pcall(function() service.speak(t) end)
-  if not ok then pcall(function() service.asyncSpeak(t) end) end
+  if pcall(function() service.speak(t) end) then return end
+  if pcall(function() service.asyncSpeak(t) end) then return end
+  pcall(function() service.speak()(t) end)
 end
-
----------------- update files ----------------
-
 local function cacheFile()
-  local p = nil
-  pcall(function() p = tostring(service.getFilesDir().getAbsolutePath()) .. "/talking_clock_update.lua" end)
-  return p
+  local dir = nil
+  pcall(function() dir = service.getFilesDir() end)
+  if dir == nil then pcall(function() dir = service.getExternalFilesDir(nil) end) end
+  if dir == nil then return nil end
+  return tostring(dir.getAbsolutePath()) .. "/talking_clock_code.lua"
 end
-
+local function verParts(v)
+  local t = {}
+  for n in tostring(v or ""):gmatch("%d+") do t[#t + 1] = tonumber(n) end
+  return t
+end
 local function isNewer(a, b)
-  local x, y = {}, {}
-  for n in tostring(a):gmatch("%d+") do x[#x + 1] = tonumber(n) end
-  for n in tostring(b):gmatch("%d+") do y[#y + 1] = tonumber(n) end
+  local x, y = verParts(a), verParts(b)
   for i = 1, math.max(#x, #y) do
     local p, q = x[i] or 0, y[i] or 0
     if p ~= q then return p > q end
   end
   return false
 end
-
--- if a newer version was downloaded earlier, run that one instead
-if not TC_FROM_UPDATE then
-  local path = cacheFile()
-  local f = path and io.open(path, "rb")
-  if f then
-    local text = f:read("a")
+local function readAll(p)
+  local ok, d = pcall(function()
+    local f = io.open(p, "rb")
+    if not f then return nil end
+    local t = f:read("a")
     f:close()
-    local v = text:match("KSR_VERSION:%s*([%d%.]+)")
-    if v and isNewer(v, VERSION) then
-      local fn = load(text, "=talking_clock_update", "t", _ENV)
-      if fn then
-        TC_FROM_UPDATE = true
-        local ok = pcall(fn)
-        TC_FROM_UPDATE = nil
-        if ok then return true end
-      end
-    end
-    pcall(function() os.remove(path) end)
-  end
-end
-
----------------- settings ----------------
-
-local prefs = service.getSharedPreferences("talking_clock", 0)
-
-local function getB(k, d) return prefs.getBoolean(k, d) end
-local function getI(k, d) return prefs.getInt(k, d) end
-local function setB(k, v) local e = prefs.edit() e.putBoolean(k, v) e.apply() end
-local function setI(k, v) local e = prefs.edit() e.putInt(k, v) e.apply() end
-local function getName() return tostring(prefs.getString("name", "")) end
-local function setName(v) local e = prefs.edit() e.putString("name", v) e.apply() end
-
-local function urdu() return getB("urdu", true) end
-local function tr(u, e) if urdu() then return u end return e end
-
----------------- voice and volume ----------------
-
-local handler = J.newInstance("android.os.Handler", J.bindClass("android.os.Looper").getMainLooper())
-
-local function runnable(fn)
-  return J.createProxy("java.lang.Runnable", {run = function() pcall(fn) end})
-end
-
-local function getS(k, d) return tostring(prefs.getString(k, d)) end
-local function setS(k, v) local e = prefs.edit() e.putString(k, v) e.apply() end
-
--- voice: "default" = phone's TTS, "reader" = screen reader voice, else an engine package
-local function voice() return getS("voice", "default") end
-
--- id = Android volume stream, usage = Android audio usage
-local CHANNELS = {
-  alarm = {id = 4, usage = 4, u = "\u{627}\u{644}\u{627}\u{631}\u{645} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Alarm volume"},
-  access = {id = 10, usage = 11, u = "\u{627}\u{6CC}\u{6A9}\u{633}\u{6CC}\u{633}\u{628}\u{644}\u{679}\u{6CC} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Accessibility volume"},
-  media = {id = 3, usage = 1, u = "\u{645}\u{6CC}\u{688}\u{6CC}\u{627} \u{648}\u{627}\u{644}\u{6CC} \u{622}\u{648}\u{627}\u{632}", e = "Media volume"},
-}
-local function channel() return CHANNELS[getS("channel", "alarm")] or CHANNELS.alarm end
-
-local tts, ttsVoice, ttsReady, pending
-
-local function stopTts()
-  if tts then pcall(function() tts.shutdown() end) end
-  tts, ttsVoice, ttsReady, pending = nil, nil, false, nil
-end
-
-local function ttsSpeak(text)
-  local ok = pcall(function()
-    local attr = J.newInstance("android.media.AudioAttributes$Builder")
-    attr.setUsage(channel().usage)
-    attr.setContentType(1)
-    tts.setAudioAttributes(attr.build())
-    local locale = urdu() and J.newInstance("java.util.Locale", "ur", "PK")
-      or J.newInstance("java.util.Locale", "en", "US")
-    if tts.setLanguage(locale) < 0 then error("language not supported") end
-    if tts.speak(text, 0, nil, "talking_clock") ~= 0 then error("speak failed") end
+    return t
   end)
-  -- never stay silent: if this voice cannot speak, the screen reader does
-  if not ok then say(text) end
+  if ok then return d end
+  return nil
 end
-
-local function announce(text)
-  local v = voice()
-  if v == "reader" then stopTts() say(text) return end
-  if tts and ttsVoice == v then
-    if ttsReady then ttsSpeak(text) else pending = text end
-    return
+local function inflateB64(b64)
+  local data = luajava.bindClass("android.util.Base64").decode(b64, 0)
+  local inf = Inflater()
+  inf.setInput(data)
+  local baos = ByteArrayOutputStream()
+  local buf = Array.newInstance(Byte.TYPE, 65536)
+  local guard = 0
+  while not inf.finished() and guard < 8000 do
+    local n = tonumber(inf.inflate(buf))
+    if n > 0 then baos.write(buf, 0, n)
+    elseif inf.needsInput() or inf.needsDictionary() then break end
+    guard = guard + 1
   end
-  stopTts()
-  ttsVoice, pending = v, text
-  local ok = pcall(function()
-    local listener = J.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {onInit = function(status)
-      handler.post(runnable(function()
-        if ttsVoice ~= v then return end
-        local waiting = pending
-        pending = nil
-        if status ~= 0 then
-          stopTts()
-          if waiting then say(waiting) end
-          return
+  pcall(function() inf["end"]() end)
+  return tostring(baos.toString("UTF-8"))
+end
+local function embeddedCode()
+  return inflateB64(table.concat(PAYLOAD))
+end
+-- Used by the updater: takes the text of a newer loader file and returns the plugin code inside it
+function TC_EXTRACT(text)
+  local ok, res = pcall(function()
+    local parts = {}
+    for line in tostring(text):gmatch("[^\r\n]+") do
+      local b = line:match('^"([A-Za-z0-9+/=]+)",?$')
+      if b then parts[#parts + 1] = b end
+    end
+    if #parts == 0 then return nil end
+    return inflateB64(table.concat(parts))
+  end)
+  if ok then return res end
+  return nil
+end
+local function tcClip(msg)
+  local done = false
+  for _, c in ipairs({service, this, activity}) do
+    if c ~= nil and not done then
+      pcall(function()
+        local cm = c.getSystemService("clipboard")
+        cm.setPrimaryClip(luajava.bindClass("android.content.ClipData").newPlainText("error", msg))
+        done = true
+      end)
+    end
+  end
+  return done
+end
+function TC_FATAL(err)
+  local msg = "Talking Clock " .. EMB_VER .. " error: " .. tostring(err)
+  local copied = tcClip(msg)
+  pcall(function() say("Could not start. " .. (copied and "The error text is copied. " or "") .. "A window with the error text is open. " .. tostring(err)) end)
+  for _, c in ipairs({service, this, activity}) do
+    if c ~= nil then
+      local shown = false
+      pcall(function()
+        local b = luajava.newInstance("android.app.AlertDialog$Builder", c)
+        b.setTitle("Talking Clock error")
+        b.setMessage(msg)
+        b.setPositiveButton("Close", nil)
+        b.setNeutralButton("Copy", luajava.createProxy("android.content.DialogInterface$OnClickListener", {onClick = function()
+          if tcClip(msg) then say("Copied") else say("Could not copy") end
+        end}))
+        b.setNegativeButton("Share", luajava.createProxy("android.content.DialogInterface$OnClickListener", {onClick = function()
+          pcall(function()
+            local Intent = luajava.bindClass("android.content.Intent")
+            local it = Intent("android.intent.action.SEND")
+            it.setType("text/plain")
+            it.putExtra("android.intent.extra.TEXT", msg)
+            local ch = Intent.createChooser(it, "Share the error")
+            ch.addFlags(268435456)
+            c.startActivity(ch)
+          end)
+        end}))
+        local d = b.create()
+        pcall(function() d.getWindow().setType(2032) end)
+        local ok2 = pcall(function() d.show() end)
+        if not ok2 then
+          pcall(function() d.getWindow().setType(2038) end)
+          ok2 = pcall(function() d.show() end)
         end
-        ttsReady = true
-        if waiting then ttsSpeak(waiting) end
-      end))
-    end})
-    if v == "default" then
-      tts = J.newInstance("android.speech.tts.TextToSpeech", service, listener)
-    else
-      tts = J.newInstance("android.speech.tts.TextToSpeech", service, listener, v)
+        shown = ok2
+      end)
+      if shown then break end
     end
-  end)
-  if not ok then stopTts() say(text) end
-end
-
-local function changeVolume(step)
-  local c = channel()
-  local ok = pcall(function()
-    local am = service.getSystemService("audio")
-    am.adjustStreamVolume(c.id, step, 0)
-    local now, max = am.getStreamVolume(c.id), am.getStreamMaxVolume(c.id)
-    say(tr("\u{622}\u{648}\u{627}\u{632} " .. now .. "\u{60C} \u{6A9}\u{644} " .. max .. " \u{645}\u{6CC}\u{6BA} \u{633}\u{6D2}", "Volume " .. now .. " of " .. max))
-  end)
-  if not ok then say(tr("\u{622}\u{648}\u{627}\u{632} \u{62A}\u{628}\u{62F}\u{6CC}\u{644} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}", "Volume could not be changed")) end
-end
-
----------------- time and date ----------------
-
-local function partOfDay(h)
-  if h >= 4 and h < 12 then return "\u{635}\u{628}\u{62D}" end
-  if h >= 12 and h < 16 then return "\u{62F}\u{648}\u{67E}\u{6C1}\u{631}" end
-  if h >= 16 and h < 20 then return "\u{634}\u{627}\u{645}" end
-  return "\u{631}\u{627}\u{62A}"
-end
-
-local function hour12(h)
-  local x = h % 12
-  if x == 0 then x = 12 end
-  return x
-end
-
-local function batteryText()
-  local level = -1
-  pcall(function()
-    local filter = J.newInstance("android.content.IntentFilter", "android.intent.action.BATTERY_CHANGED")
-    local i = service.registerReceiver(nil, filter)
-    level = math.floor(i.getIntExtra("level", -1) * 100 / i.getIntExtra("scale", 100))
-  end)
-  if level < 0 then return tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{6A9}\u{6CC} \u{645}\u{639}\u{644}\u{648}\u{645}\u{627}\u{62A} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{645}\u{644}\u{6CC}", "Battery level not available") end
-  return tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} " .. level .. " \u{641}\u{6CC}\u{635}\u{62F} \u{6C1}\u{6D2}", "Battery is " .. level .. " percent")
-end
-
-local function clockText()
-  local t = os.date("*t")
-  local h, m = t.hour, t.min
-  local name = getName()
-  if urdu() then
-    if name ~= "" then name = name .. "\u{60C} " end
-    local start = name .. "\u{627}\u{633} \u{648}\u{642}\u{62A} " .. partOfDay(h) .. " \u{6A9}\u{6D2} " .. hour12(h)
-    if m == 0 then return start .. " \u{628}\u{62C}\u{6D2} \u{6C1}\u{6CC}\u{6BA}" end
-    return start .. " \u{628}\u{62C} \u{6A9}\u{631} " .. m .. " \u{645}\u{646}\u{679} \u{6C1}\u{648}\u{626}\u{6D2} \u{6C1}\u{6CC}\u{6BA}"
   end
-  if name ~= "" then name = name .. ", " end
-  return name .. string.format("the time is %d:%02d %s", hour12(h), m, h < 12 and "AM" or "PM")
 end
-
-local function timeText()
-  local text = clockText()
-  if getB("battery", false) then text = text .. (urdu() and "\u{6D4} " or ". ") .. batteryText() end
-  return text
-end
-
-local DAYS = {"\u{627}\u{62A}\u{648}\u{627}\u{631}", "\u{67E}\u{6CC}\u{631}", "\u{645}\u{646}\u{6AF}\u{644}", "\u{628}\u{62F}\u{6BE}", "\u{62C}\u{645}\u{639}\u{631}\u{627}\u{62A}", "\u{62C}\u{645}\u{639}\u{6C1}", "\u{6C1}\u{641}\u{62A}\u{6C1}"}
-local MONTHS = {"\u{62C}\u{646}\u{648}\u{631}\u{6CC}", "\u{641}\u{631}\u{648}\u{631}\u{6CC}", "\u{645}\u{627}\u{631}\u{686}", "\u{627}\u{67E}\u{631}\u{6CC}\u{644}", "\u{645}\u{626}\u{6CC}", "\u{62C}\u{648}\u{646}", "\u{62C}\u{648}\u{644}\u{627}\u{626}\u{6CC}", "\u{627}\u{6AF}\u{633}\u{62A}", "\u{633}\u{62A}\u{645}\u{628}\u{631}", "\u{627}\u{6A9}\u{62A}\u{648}\u{628}\u{631}", "\u{646}\u{648}\u{645}\u{628}\u{631}", "\u{62F}\u{633}\u{645}\u{628}\u{631}"}
-local EDAYS = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
-local EMONTHS = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
-
-local function dateText()
-  local t = os.date("*t")
-  if urdu() then
-    return "\u{622}\u{62C} " .. DAYS[t.wday] .. " \u{6C1}\u{6D2}\u{60C} " .. t.day .. " " .. MONTHS[t.month] .. " " .. t.year
-  end
-  return "Today is " .. EDAYS[t.wday] .. ", " .. t.day .. " " .. EMONTHS[t.month] .. " " .. t.year
-end
-
----------------- automatic announcement ----------------
-
-local function hourOn(h) return getB("hour_" .. h, true) end
-
--- each start gets a new number, so an older timer stops itself
-local function startTimer()
-  local mine = getI("timer_id", 0) + 1
-  setI("timer_id", mine)
-  local last = ""
-  local tick
-  tick = runnable(function()
-    if getI("timer_id", 0) ~= mine then stopTts() return end
-    local every = getI("every", 0)
-    if every == 0 then return end
-    local t = os.date("*t")
-    local key = t.yday .. ":" .. t.hour .. ":" .. t.min
-    if t.min % every == 0 and key ~= last then
-      last = key
-      if hourOn(t.hour) then announce(timeText()) end
-    end
-    handler.postDelayed(tick, 15000)
-  end)
-  handler.postDelayed(tick, 1000)
-end
-
----------------- update check ----------------
-
-local function download(url, done)
-  J.newInstance("java.lang.Thread", runnable(function()
-    local ok, text = pcall(function()
-      local u = J.newInstance("java.net.URL", url .. "?t=" .. os.time())
-      local c = u.openConnection()
-      c.setConnectTimeout(6000)
-      c.setReadTimeout(10000)
-      if tonumber(c.getResponseCode()) ~= 200 then error("HTTP error") end
-      local reader = J.newInstance("java.io.BufferedReader",
-        J.newInstance("java.io.InputStreamReader", c.getInputStream(), "UTF-8"))
-      local lines = {}
-      while true do
-        local line = reader.readLine()
-        if line == nil then break end
-        lines[#lines + 1] = tostring(line)
+function TC_START()
+  local cf = cacheFile()
+  local cached = cf and readAll(cf)
+  if cached and cached:find("KSR_PLUGIN_ID:%s*talking_clock%s") then
+    local cv = cached:match("KSR_VERSION:%s*([%d%.]+)")
+    if cv and not isNewer(cv, EMB_VER) then pcall(function() os.remove(cf) end) end
+    if cv and isNewer(cv, EMB_VER) then
+      local fn = load(cached, "=tc_update", "t", _ENV)
+      if fn then
+        local ok, err = pcall(fn)
+        if ok then return end
+        say("Updated version could not start, using built-in version. " .. tostring(err))
+        pcall(function() os.remove(cf) end)
       end
-      reader.close()
-      return table.concat(lines, "\n")
-    end)
-    handler.post(runnable(function() done(ok, text) end))
-  end)).start()
-end
-
-local function checkUpdate(manual)
-  local function tell(u, e) if manual then say(tr(u, e)) end end
-  download(VERSION_URL, function(ok, text)
-    if not ok then tell("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{686}\u{6CC}\u{6A9} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}\u{60C} \u{627}\u{646}\u{679}\u{631}\u{646}\u{6CC}\u{679} \u{62F}\u{6CC}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Update check failed, check internet") return end
-    local ver = text:match("%d+[%d%.]*")
-    if not ver or not isNewer(ver, VERSION) then tell("\u{622}\u{67E} \u{6A9}\u{6D2} \u{67E}\u{627}\u{633} \u{62A}\u{627}\u{632}\u{6C1} \u{62A}\u{631}\u{6CC}\u{646} \u{648}\u{631}\u{698}\u{646} \u{6C1}\u{6D2}", "You have the latest version") return end
-    download(CODE_URL, function(ok2, code)
-      local path = cacheFile()
-      if not ok2 or not path
-        or not code:find("KSR_PLUGIN_ID:%s*talking_clock")
-        or code:match("KSR_VERSION:%s*([%d%.]+)") ~= ver
-        or not load(code, "=check", "t", _ENV) then
-        tell("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{688}\u{627}\u{624}\u{646} \u{644}\u{648}\u{688} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6C1}\u{648} \u{633}\u{6A9}\u{6CC}", "Update could not be downloaded")
-        return
-      end
-      local f = io.open(path, "wb")
-      if not f then return end
-      f:write(code)
-      f:close()
-      say(tr("\u{646}\u{6CC}\u{627} \u{648}\u{631}\u{698}\u{646} " .. ver .. " \u{622} \u{6AF}\u{6CC}\u{627} \u{6C1}\u{6D2}\u{60C} \u{627}\u{6AF}\u{644}\u{6CC} \u{628}\u{627}\u{631} \u{67E}\u{644}\u{6AF} \u{627}\u{646} \u{6A9}\u{6BE}\u{648}\u{644}\u{646}\u{6D2} \u{67E}\u{631} \u{686}\u{644}\u{6D2} \u{6AF}\u{627}",
-             "Version " .. ver .. " is ready, it will run next time"))
-    end)
-  end)
-end
-
----------------- menus ----------------
--- One window stays open. Choosing a menu only changes what is inside it,
--- so the phone never jumps to the home screen.
-
-local dialog, box
-local mainMenu, settingsMenu, autoMenu, aboutMenu, nameMenu, hoursMenu, voiceMenu, volumeMenu
-
-local function show(title, items, extra)
-  box.removeAllViews()
-  local head = J.newInstance("android.widget.TextView", service)
-  head.setText(title)
-  head.setTextSize(22)
-  head.setPadding(30, 30, 30, 30)
-  box.addView(head)
-  if extra then box.addView(extra) end
-  for _, item in ipairs(items) do
-    local b = J.newInstance("android.widget.Button", service)
-    b.setText(item[1])
-    b.setAllCaps(false)
-    b.setOnClickListener(J.createProxy("android.view.View$OnClickListener", {onClick = function()
-      local ok, err = pcall(item[2], b)
-      if not ok then say("Error: " .. tostring(err)) end
-    end}))
-    box.addView(b)
-  end
-end
-
-local function close()
-  dialog.dismiss()
-end
-
--- close and back buttons; back to main menu is always last
-local function sub(title, items, extra)
-  items[#items + 1] = {tr("\u{628}\u{646}\u{62F} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Close"), close}
-  items[#items + 1] = {tr("\u{645}\u{6CC}\u{646} \u{645}\u{6CC}\u{646}\u{6CC}\u{648} \u{67E}\u{631} \u{648}\u{627}\u{67E}\u{633}", "Back to main menu"), function() mainMenu() end}
-  show(title, items, extra)
-end
-
-local function onOff(v) if v then return tr("\u{622}\u{646}", "On") end return tr("\u{622}\u{641}", "Off") end
-
-autoMenu = function()
-  local every = getI("every", 0)
-  local function choose(n, u, e)
-    local mark = (every == n) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
-    return {tr(u, e) .. mark, function()
-      setI("every", n)
-      startTimer()
-      say(tr(u, e))
-      autoMenu()
-    end}
-  end
-  sub(tr("\u{62E}\u{648}\u{62F}\u{6A9}\u{627}\u{631} \u{627}\u{639}\u{644}\u{627}\u{646}", "Automatic announcement"), {
-    choose(0, "\u{628}\u{646}\u{62F} \u{631}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Off"),
-    choose(1, "\u{6C1}\u{631} 1 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 1 minute"),
-    choose(5, "\u{6C1}\u{631} 5 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 5 minutes"),
-    choose(10, "\u{6C1}\u{631} 10 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 10 minutes"),
-    choose(15, "\u{6C1}\u{631} 15 \u{645}\u{646}\u{679} \u{628}\u{639}\u{62F}", "Every 15 minutes"),
-    choose(30, "\u{6C1}\u{631} \u{622}\u{62F}\u{6BE}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{628}\u{639}\u{62F}", "Every 30 minutes"),
-    choose(60, "\u{6C1}\u{631} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{628}\u{639}\u{62F}", "Every hour"),
-  })
-end
-
-nameMenu = function()
-  local edit = J.newInstance("android.widget.EditText", service)
-  edit.setHint(tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645} \u{644}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Type your name"))
-  edit.setText(getName())
-  -- without this the keyboard does not open in this window
-  pcall(function() dialog.getWindow().clearFlags(131072) end)
-  sub(tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645}", "Your name"), {
-    {tr("\u{646}\u{627}\u{645} \u{645}\u{62D}\u{641}\u{648}\u{638} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Save name"), function()
-      setName((tostring(edit.getText()):gsub("^%s+", ""):gsub("%s+$", "")))
-      announce(timeText())
-    end},
-    {tr("\u{646}\u{627}\u{645} \u{6C1}\u{679}\u{627} \u{62F}\u{6CC}\u{6BA}", "Remove name"), function()
-      setName("")
-      edit.setText("")
-      say(tr("\u{646}\u{627}\u{645} \u{6C1}\u{679}\u{627} \u{62F}\u{6CC}\u{627} \u{6AF}\u{6CC}\u{627}", "Name removed"))
-    end},
-  }, edit)
-end
-
-hoursMenu = function()
-  local function label(h)
-    local from, to = hour12(h), hour12((h + 1) % 24)
-    if urdu() then
-      return partOfDay(h) .. " " .. from .. " \u{633}\u{6D2} " .. to .. " \u{628}\u{62C}\u{6D2} \u{62A}\u{6A9}: " .. (hourOn(h) and "\u{622}\u{646}" or "\u{622}\u{641}")
     end
-    local ap = h < 12 and "AM" or "PM"
-    return from .. " " .. ap .. " hour: " .. (hourOn(h) and "On" or "Off")
   end
-  local function all(v)
-    for h = 0, 23 do setB("hour_" .. h, v) end
-    hoursMenu()
-    say(v and tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646}", "All hours on") or tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{641}", "All hours off"))
-  end
-  local items = {
-    {tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn all hours on"), function() all(true) end},
-    {tr("\u{633}\u{627}\u{631}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{641} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn all hours off"), function() all(false) end},
-  }
-  for h = 0, 23 do
-    items[#items + 1] = {label(h), function(b)
-      setB("hour_" .. h, not hourOn(h))
-      b.setText(label(h))
-      say(label(h))
-    end}
-  end
-  sub(tr("\u{627}\u{639}\u{644}\u{627}\u{646} \u{6A9}\u{6D2} \u{6AF}\u{6BE}\u{646}\u{679}\u{6D2}", "Announcement hours"), items)
-end
-
-voiceMenu = function()
-  local current = voice()
-  local function choose(id, label)
-    local mark = (current == id) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
-    return {label .. mark, function()
-      setS("voice", id)
-      stopTts()
-      voiceMenu()
-      announce(timeText())
-    end}
-  end
-  local items = {
-    choose("default", tr("\u{641}\u{648}\u{646} \u{6A9}\u{6CC} \u{688}\u{6CC}\u{641}\u{627}\u{644}\u{679} TTS \u{622}\u{648}\u{627}\u{632}", "Phone default TTS voice")),
-    choose("reader", tr("\u{627}\u{633}\u{6A9}\u{631}\u{6CC}\u{646} \u{631}\u{6CC}\u{688}\u{631} \u{6A9}\u{6CC} \u{622}\u{648}\u{627}\u{632}", "Screen reader voice")),
-  }
-  local ok = pcall(function()
-    if not tts then
-      tts = J.newInstance("android.speech.tts.TextToSpeech", service,
-        J.createProxy("android.speech.tts.TextToSpeech$OnInitListener", {onInit = function() end}))
-      ttsVoice = "list"
-    end
-    local engines = tts.getEngines()
-    for i = 0, engines.size() - 1 do
-      local e = engines.get(i)
-      items[#items + 1] = choose(tostring(e.name), tostring(e.label))
-    end
+  local ok, err = pcall(function()
+    local fn, e = load(embeddedCode(), "=tc_plugin", "t", _ENV)
+    if not fn then error("load failed: " .. tostring(e)) end
+    fn()
   end)
-  if ttsVoice == "list" then stopTts() end
-  if not ok then say(tr("TTS \u{6A9}\u{6CC} \u{641}\u{6C1}\u{631}\u{633}\u{62A} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{645}\u{644}\u{6CC}", "Could not list TTS engines")) end
-  sub(tr("TTS \u{622}\u{648}\u{627}\u{632} \u{686}\u{646}\u{6CC}\u{6BA}", "Choose TTS voice"), items)
+  if not ok then TC_FATAL(err) end
 end
-
-volumeMenu = function()
-  local current = channel()
-  local function choose(key)
-    local c = CHANNELS[key]
-    local mark = (current == c) and tr(" (\u{645}\u{646}\u{62A}\u{62E}\u{628})", " (selected)") or ""
-    return {tr(c.u, c.e) .. mark, function()
-      setS("channel", key)
-      volumeMenu()
-      announce(timeText())
-    end}
-  end
-  sub(tr("\u{622}\u{648}\u{627}\u{632} \u{6A9}\u{6CC} \u{633}\u{6CC}\u{679}\u{646}\u{6AF}", "Volume settings"), {
-    {tr("\u{622}\u{648}\u{627}\u{632} \u{628}\u{691}\u{6BE}\u{627}\u{626}\u{6CC}\u{6BA}", "Volume up"), function() changeVolume(1) end},
-    {tr("\u{622}\u{648}\u{627}\u{632} \u{6A9}\u{645} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Volume down"), function() changeVolume(-1) end},
-    {tr("\u{622}\u{648}\u{627}\u{632} \u{679}\u{6CC}\u{633}\u{679} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Test volume"), function() announce(timeText()) end},
-    choose("alarm"),
-    choose("access"),
-    choose("media"),
-  })
-end
-
-settingsMenu = function()
-  sub(tr("\u{633}\u{6CC}\u{679}\u{646}\u{6AF}\u{632}", "Settings"), {
-    {tr("\u{627}\u{67E}\u{646}\u{627} \u{646}\u{627}\u{645} \u{644}\u{6A9}\u{6BE}\u{6CC}\u{6BA}", "Write your name"), function() nameMenu() end},
-    {tr("TTS \u{622}\u{648}\u{627}\u{632} \u{686}\u{646}\u{6CC}\u{6BA}", "Choose TTS voice"), function() voiceMenu() end},
-    {tr("\u{622}\u{648}\u{627}\u{632} \u{628}\u{691}\u{6BE}\u{627}\u{626}\u{6CC}\u{6BA} \u{6CC}\u{627} \u{6A9}\u{645} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Volume"), function() volumeMenu() end},
-    {tr("\u{6AF}\u{6BE}\u{646}\u{679}\u{6D2} \u{622}\u{646} \u{6CC}\u{627} \u{622}\u{641} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Turn hours on or off"), function() hoursMenu() end},
-    {tr("\u{648}\u{642}\u{62A} \u{6A9}\u{6D2} \u{633}\u{627}\u{62A}\u{6BE} \u{628}\u{6CC}\u{679}\u{631}\u{6CC}: ", "Battery with time: ") .. onOff(getB("battery", false)), function(b)
-      local v = not getB("battery", false)
-      setB("battery", v)
-      b.setText(tr("\u{648}\u{642}\u{62A} \u{6A9}\u{6D2} \u{633}\u{627}\u{62A}\u{6BE} \u{628}\u{6CC}\u{679}\u{631}\u{6CC}: ", "Battery with time: ") .. onOff(v))
-      announce(timeText())
-    end},
-    {tr("\u{632}\u{628}\u{627}\u{646}: \u{627}\u{631}\u{62F}\u{648}", "Language: English"), function()
-      setB("urdu", not urdu())
-      settingsMenu()
-    end},
-  })
-end
-
-local FEEDBACK_LINK = "https://wa.me/923000144024?text=Feedback%20about%20Talking%20Clock%20%28you%20can%20write%20any%20feedback%20about%20the%20clock%20here%29%3A%20"
-local GROUP_LINK = "https://chat.whatsapp.com/G4A8lw9J9njAzVA6RCsl0z"
-local TUTORIAL_LINK = "https://youtu.be/Xc8Xkkhf3uQ?si=fIRrJw4xp7nB4SeJ"
-local YOUTUBE_LINK = "https://youtube.com/@junejaproduction9565?si=pb_bDA6mau9Jsx4D"
-
-local function openLink(url)
-  -- the plugin window is closed first, so the link opens fully on the screen
-  pcall(function() dialog.dismiss() end)
-  handler.postDelayed(runnable(function() 
-  local ok = pcall(function()
-    local it = J.newInstance("android.content.Intent", "android.intent.action.VIEW", J.bindClass("android.net.Uri").parse(url))
-    it.addFlags(268435456)
-    service.startActivity(it)
-  end)
-  if not ok then say(tr("\u{644}\u{646}\u{6A9} \u{646}\u{6C1}\u{6CC}\u{6BA} \u{6A9}\u{6BE}\u{644} \u{633}\u{6A9}\u{627}", "Could not open the link")) end
-  end), 400)
-end
-
-aboutMenu = function()
-  local info = J.newInstance("android.widget.TextView", service)
-  info.setText(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9} \u{622}\u{67E} \u{6A9}\u{648} \u{62E}\u{648}\u{62F} \u{628}\u{62E}\u{648}\u{62F} \u{648}\u{642}\u{62A}\u{60C} \u{62A}\u{627}\u{631}\u{6CC}\u{62E} \u{627}\u{648}\u{631} \u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{628}\u{62A}\u{627}\u{62A}\u{6CC} \u{6C1}\u{6D2}\u{6D4} \u{627}\u{633}\u{6D2} \u{645}\u{62D}\u{645}\u{62F} \u{631}\u{645}\u{636}\u{627}\u{646} \u{642}\u{627}\u{62F}\u{631}\u{6CC} \u{646}\u{6D2} \u{628}\u{646}\u{627}\u{6CC}\u{627} \u{6C1}\u{6D2}\u{6D4}", "Talking Clock tells you the time, the date and the battery by itself. It was made by Muhammad Ramzan Qadri."))
-  info.setTextSize(16)
-  info.setPadding(30, 10, 30, 20)
-  sub(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9} \u{6A9}\u{6D2} \u{628}\u{627}\u{631}\u{6D2} \u{645}\u{6CC}\u{6BA}", "About Talking Clock"), {
-    {"Version " .. VERSION, function() say("Version " .. VERSION) end},
-    {"Developer: Muhammad Ramzan Qadri", function() say("Developer Muhammad Ramzan Qadri") end},
-    {tr("\u{627}\u{67E}\u{688}\u{6CC}\u{679} \u{686}\u{6CC}\u{6A9} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Check for update"), function() checkUpdate(true) end},
-    {tr("\u{648}\u{627}\u{679}\u{633} \u{627}\u{6CC}\u{67E} \u{67E}\u{631} \u{641}\u{6CC}\u{688} \u{628}\u{6CC}\u{6A9} \u{628}\u{6BE}\u{6CC}\u{62C}\u{6CC}\u{6BA}", "SEND FEEDBACK ON WHATSAPP"), function() openLink(FEEDBACK_LINK) end},
-    {tr("\u{645}\u{6CC}\u{631}\u{6D2} \u{648}\u{627}\u{679}\u{633} \u{627}\u{6CC}\u{67E} \u{6AF}\u{631}\u{648}\u{67E} \u{645}\u{6CC}\u{6BA} \u{634}\u{627}\u{645}\u{644} \u{6C1}\u{648}\u{6BA}", "JOIN MY WHATSAPP GROUP"), function() openLink(GROUP_LINK) end},
-    {tr("\u{645}\u{6CC}\u{631}\u{627} \u{622}\u{641}\u{6CC}\u{634}\u{644} \u{6CC}\u{648}\u{679}\u{6CC}\u{648}\u{628} \u{686}\u{6CC}\u{646}\u{644} \u{633}\u{628}\u{633}\u{6A9}\u{631}\u{627}\u{626}\u{628} \u{6A9}\u{631}\u{6CC}\u{6BA}", "SUBSCRIBE MY OFFICIAL YOUTUBE CHANNEL"), function() openLink(YOUTUBE_LINK) end},
-  }, info)
-end
-
-mainMenu = function()
-  show(tr("\u{679}\u{627}\u{6A9}\u{646}\u{6AF} \u{6A9}\u{644}\u{627}\u{6A9}", "Talking Clock"), {
-    {tr("\u{627}\u{633}\u{62A}\u{639}\u{645}\u{627}\u{644} \u{6A9}\u{627} \u{637}\u{631}\u{6CC}\u{642}\u{6C1}\u{60C} \u{679}\u{6CC}\u{648}\u{679}\u{648}\u{631}\u{6CC}\u{644}", "HOW TO USE TUTORIAL"), function() openLink(TUTORIAL_LINK) end},
-    {tr("\u{648}\u{642}\u{62A} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the time"), function() announce(timeText()) end},
-    {tr("\u{62A}\u{627}\u{631}\u{6CC}\u{62E} \u{627}\u{648}\u{631} \u{62F}\u{646} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the date and day"), function() announce(dateText()) end},
-    {tr("\u{628}\u{6CC}\u{679}\u{631}\u{6CC} \u{633}\u{646}\u{6CC}\u{6BA}", "Tell the battery"), function() announce(batteryText()) end},
-    {tr("\u{62E}\u{648}\u{62F}\u{6A9}\u{627}\u{631} \u{627}\u{639}\u{644}\u{627}\u{646}", "Automatic announcement"), function() autoMenu() end},
-    {tr("\u{633}\u{6CC}\u{679}\u{646}\u{6AF}\u{632}", "Settings"), function() settingsMenu() end},
-    {tr("\u{628}\u{627}\u{631}\u{6D2} \u{645}\u{6CC}\u{6BA} \u{627}\u{648}\u{631} \u{627}\u{67E}\u{688}\u{6CC}\u{679}", "About and update"), function() aboutMenu() end},
-    {tr("\u{628}\u{646}\u{62F} \u{6A9}\u{631}\u{6CC}\u{6BA}", "Close"), close},
-  })
-end
-
-local function open()
-  box = J.newInstance("android.widget.LinearLayout", service)
-  box.setOrientation(1)
-  local scroll = J.newInstance("android.widget.ScrollView", service)
-  scroll.addView(box)
-  local builder = J.newInstance("android.app.AlertDialog$Builder", service)
-  builder.setView(scroll)
-  builder.setCancelable(false)
-  dialog = builder.create()
-  mainMenu()
-  -- 2032 = window over other apps for accessibility services
-  pcall(function() dialog.getWindow().setType(2032) end)
-  local ok = pcall(function() dialog.show() end)
-  if not ok then
-    dialog.getWindow().setType(2038)
-    dialog.show()
-  end
-end
-
-local ok, err = pcall(open)
-if not ok then say("Talking Clock could not open. " .. tostring(err)) end
-
-if getI("every", 0) > 0 then startTimer() end
-checkUpdate(false)
-return true
+TC_START()
